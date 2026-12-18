@@ -300,7 +300,12 @@ impl RemittanceHubContract {
             return Err(RemittanceError::AlreadyInitialized);
         }
 
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &DataKey::Admin, &admin);
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("hub"),
+            &DataKey::Admin,
+            &admin,
+        );
         admin_multisig::init(&env, &admin);
 
         let config = OracleConfig {
@@ -311,7 +316,12 @@ impl RemittanceHubContract {
             rate_limit_interval: 5,
             last_query_ledger: 0,
         };
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &HubOracleKey::OracleConfig, &config);
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("hub"),
+            &HubOracleKey::OracleConfig,
+            &config,
+        );
         events::emit(
             &env,
             symbol_short!("hub"),
@@ -342,7 +352,12 @@ impl RemittanceHubContract {
 
         config.primary_oracle = primary_oracle.clone();
         config.secondary_oracle = secondary_oracle.clone();
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &HubOracleKey::OracleConfig, &config);
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("hub"),
+            &HubOracleKey::OracleConfig,
+            &config,
+        );
 
         events::emit(
             &env,
@@ -372,7 +387,12 @@ impl RemittanceHubContract {
             .ok_or(RemittanceError::OracleNotConfigured)?;
 
         config.max_staleness = max_staleness;
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &HubOracleKey::OracleConfig, &config);
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("hub"),
+            &HubOracleKey::OracleConfig,
+            &config,
+        );
 
         Ok(())
     }
@@ -398,7 +418,12 @@ impl RemittanceHubContract {
             from_asset: from_asset.clone(),
             to_asset: to_asset.clone(),
         };
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &HubOracleKey::CachedRate(from_asset, to_asset), &cached);
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("hub"),
+            &HubOracleKey::CachedRate(from_asset, to_asset),
+            &cached,
+        );
 
         Ok(())
     }
@@ -422,7 +447,12 @@ impl RemittanceHubContract {
             return Err(RemittanceError::InvalidAmount);
         }
 
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &DataKey::FeeConfig, &config);
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("hub"),
+            &DataKey::FeeConfig,
+            &config,
+        );
 
         events::emit(
             &env,
@@ -457,7 +487,12 @@ impl RemittanceHubContract {
         if admin != stored_admin {
             return Err(RemittanceError::Unauthorized);
         }
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &DataKey::Treasury, &treasury);
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("hub"),
+            &DataKey::Treasury,
+            &treasury,
+        );
 
         events::emit(
             &env,
@@ -651,7 +686,12 @@ impl RemittanceHubContract {
             risk_threshold,
             enabled: true,
         };
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &AmlKey::Config, &config);
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("hub"),
+            &AmlKey::Config,
+            &config,
+        );
 
         events::emit(
             &env,
@@ -681,7 +721,12 @@ impl RemittanceHubContract {
             .ok_or(RemittanceError::AmlNotConfigured)?;
 
         config.risk_threshold = risk_threshold;
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &AmlKey::Config, &config);
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("hub"),
+            &AmlKey::Config,
+            &config,
+        );
 
         events::emit(
             &env,
@@ -711,7 +756,12 @@ impl RemittanceHubContract {
             .ok_or(RemittanceError::AmlNotConfigured)?;
 
         config.oracle_address = oracle_address.clone();
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &AmlKey::Config, &config);
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("hub"),
+            &AmlKey::Config,
+            &config,
+        );
 
         events::emit(
             &env,
@@ -745,7 +795,12 @@ impl RemittanceHubContract {
             .ok_or(RemittanceError::AmlFlagNotFound)?;
 
         flag.status = AmlStatus::Cleared;
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &AmlKey::Flag(remittance_id), &flag);
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("hub"),
+            &AmlKey::Flag(remittance_id),
+            &flag,
+        );
 
         let mut remittance: RemittanceData = env
             .storage()
@@ -754,7 +809,12 @@ impl RemittanceHubContract {
             .ok_or(RemittanceError::NotFound)?;
 
         remittance.status = symbol_short!("pending");
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &remittance_id, &remittance);
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("hub"),
+            &remittance_id,
+            &remittance,
+        );
 
         events::emit(
             &env,
@@ -780,7 +840,12 @@ impl RemittanceHubContract {
         ttl_seconds: u64,
     ) -> Result<(), RemittanceError> {
         Self::require_admin(&env, &caller, RemittanceError::Unauthorized)?;
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &DataKey::IdempotencyTTL, &ttl_seconds);
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("hub"),
+            &DataKey::IdempotencyTTL,
+            &ttl_seconds,
+        );
         Ok(())
     }
 
@@ -834,11 +899,18 @@ impl RemittanceHubContract {
 
         let result = Self::send_remittance(env.clone(), from, to, amount, currency)?;
 
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), 
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("hub"),
             &DataKey::IdempotencyExpiry(idempotency_key.clone()),
             &(now + ttl),
         );
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &DataKey::IdempotencyResult(idempotency_key), &result);
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("hub"),
+            &DataKey::IdempotencyResult(idempotency_key),
+            &result,
+        );
 
         Ok(result)
     }
@@ -871,7 +943,12 @@ impl RemittanceHubContract {
             match aml::screen_transaction(&env, &config, &from, &to, amount) {
                 Ok(result) => {
                     if result.status == AmlStatus::Flagged {
-                        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &AmlKey::Flag(remittance_id), &result);
+                        crate::storage::set_persistent_indexed(
+                            &env,
+                            soroban_sdk::symbol_short!("hub"),
+                            &AmlKey::Flag(remittance_id),
+                            &result,
+                        );
                         symbol_short!("flagged")
                     } else {
                         symbol_short!("pending")
@@ -887,7 +964,12 @@ impl RemittanceHubContract {
                         // All timestamps are UTC Unix seconds as returned by env.ledger().timestamp() (#201)
                         timestamp: env.ledger().timestamp(),
                     };
-                    crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &AmlKey::Flag(remittance_id), &review_result);
+                    crate::storage::set_persistent_indexed(
+                        &env,
+                        soroban_sdk::symbol_short!("hub"),
+                        &AmlKey::Flag(remittance_id),
+                        &review_result,
+                    );
                     symbol_short!("review")
                 }
             }
@@ -903,7 +985,12 @@ impl RemittanceHubContract {
             status,
         };
 
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &remittance_id, &remittance);
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("hub"),
+            &remittance_id,
+            &remittance,
+        );
 
         Ok(remittance_id)
     }
@@ -948,7 +1035,12 @@ impl RemittanceHubContract {
                     from_asset: from_asset.clone(),
                     to_asset: to_asset.clone(),
                 };
-                crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &HubOracleKey::CachedRate(from_asset, to_asset), &new_cache);
+                crate::storage::set_persistent_indexed(
+                    &env,
+                    soroban_sdk::symbol_short!("hub"),
+                    &HubOracleKey::CachedRate(from_asset, to_asset),
+                    &new_cache,
+                );
                 Ok(conversion)
             }
             Err(_) => {
@@ -970,7 +1062,12 @@ impl RemittanceHubContract {
                             from_asset: from_asset.clone(),
                             to_asset: to_asset.clone(),
                         };
-                        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &HubOracleKey::CachedRate(from_asset, to_asset), &new_cache);
+                        crate::storage::set_persistent_indexed(
+                            &env,
+                            soroban_sdk::symbol_short!("hub"),
+                            &HubOracleKey::CachedRate(from_asset, to_asset),
+                            &new_cache,
+                        );
                         Ok(conversion)
                     }
                     Err(_) => Err(RemittanceError::ConversionFailed),
@@ -1003,7 +1100,12 @@ impl RemittanceHubContract {
         }
 
         remittance.status = symbol_short!("complete");
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &remittance_id, &remittance);
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("hub"),
+            &remittance_id,
+            &remittance,
+        );
 
         Self::track_metric(&env, MetricType::Success, 1);
 
@@ -1072,11 +1174,26 @@ impl RemittanceHubContract {
             memo,
         };
 
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &DataKey::Invoice(counter), &invoice);
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &DataKey::InvoiceCounter, &counter);
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("hub"),
+            &DataKey::Invoice(counter),
+            &invoice,
+        );
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("hub"),
+            &DataKey::InvoiceCounter,
+            &counter,
+        );
 
         if escrow_id > 0 {
-            crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &DataKey::EscrowInvoice(escrow_id), &counter);
+            crate::storage::set_persistent_indexed(
+                &env,
+                soroban_sdk::symbol_short!("hub"),
+                &DataKey::EscrowInvoice(escrow_id),
+                &counter,
+            );
         }
 
         Self::track_metric(&env, MetricType::Volume, amount);
@@ -1147,7 +1264,12 @@ impl RemittanceHubContract {
         // All timestamps are UTC Unix seconds as returned by env.ledger().timestamp() (#201)
         invoice.paid_at = env.ledger().timestamp();
 
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &DataKey::Invoice(invoice_id), &invoice);
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("hub"),
+            &DataKey::Invoice(invoice_id),
+            &invoice,
+        );
 
         events::emit(
             &env,
@@ -1185,7 +1307,12 @@ impl RemittanceHubContract {
 
         invoice.status = InvoiceStatus::Overdue;
 
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &DataKey::Invoice(invoice_id), &invoice);
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("hub"),
+            &DataKey::Invoice(invoice_id),
+            &invoice,
+        );
 
         events::emit(
             &env,
@@ -1224,7 +1351,12 @@ impl RemittanceHubContract {
 
         invoice.status = InvoiceStatus::Cancelled;
 
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &DataKey::Invoice(invoice_id), &invoice);
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("hub"),
+            &DataKey::Invoice(invoice_id),
+            &invoice,
+        );
 
         events::emit(
             &env,
@@ -1273,7 +1405,12 @@ impl RemittanceHubContract {
         invoice.fees = fees;
         invoice.total_due = new_amount.checked_add(fees).unwrap_or(new_amount);
 
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &DataKey::Invoice(invoice_id), &invoice);
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("hub"),
+            &DataKey::Invoice(invoice_id),
+            &invoice,
+        );
 
         events::emit(
             &env,
@@ -1364,8 +1501,18 @@ impl RemittanceHubContract {
             status: symbol_short!("pending"),
         };
 
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &DataKey::Escrow(counter), &escrow);
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &DataKey::EscrowCounter, &counter);
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("hub"),
+            &DataKey::Escrow(counter),
+            &escrow,
+        );
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("hub"),
+            &DataKey::EscrowCounter,
+            &counter,
+        );
 
         Ok(counter)
     }
@@ -1411,8 +1558,18 @@ impl RemittanceHubContract {
                 .ok_or(RemittanceError::InvalidAmount)?;
 
             escrow.status = symbol_short!("funded");
-            crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &DataKey::Escrow(id), &escrow);
-            crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &DataKey::EscrowFee(id), &fees);
+            crate::storage::set_persistent_indexed(
+                &env,
+                soroban_sdk::symbol_short!("hub"),
+                &DataKey::Escrow(id),
+                &escrow,
+            );
+            crate::storage::set_persistent_indexed(
+                &env,
+                soroban_sdk::symbol_short!("hub"),
+                &DataKey::EscrowFee(id),
+                &fees,
+            );
         }
 
         let total_transfer = total_amount
@@ -1472,7 +1629,12 @@ impl RemittanceHubContract {
             }
 
             escrow.status = symbol_short!("release");
-            crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &DataKey::Escrow(id), &escrow);
+            crate::storage::set_persistent_indexed(
+                &env,
+                soroban_sdk::symbol_short!("hub"),
+                &DataKey::Escrow(id),
+                &escrow,
+            );
 
             token_client.transfer(&contract_address, &escrow.recipient, &escrow.amount);
 
@@ -1519,7 +1681,12 @@ impl RemittanceHubContract {
         limit: u32,
     ) -> Result<(), RemittanceError> {
         Self::require_admin(&env, &caller, RemittanceError::Unauthorized)?;
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &DataKey::MaxBatchSize, &limit);
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("hub"),
+            &DataKey::MaxBatchSize,
+            &limit,
+        );
         Ok(())
     }
 
@@ -1786,10 +1953,20 @@ impl RemittanceHubContract {
 
         if is_weekly {
             let week = timestamp / (86400 * 7);
-            crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &DataKey::MetricWeekly(metric_type, week), &0i128);
+            crate::storage::set_persistent_indexed(
+                &env,
+                soroban_sdk::symbol_short!("hub"),
+                &DataKey::MetricWeekly(metric_type, week),
+                &0i128,
+            );
         } else {
             let day = timestamp / 86400;
-            crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &DataKey::MetricDaily(metric_type, day), &0i128);
+            crate::storage::set_persistent_indexed(
+                &env,
+                soroban_sdk::symbol_short!("hub"),
+                &DataKey::MetricDaily(metric_type, day),
+                &0i128,
+            );
         }
 
         events::emit(
@@ -1822,8 +1999,18 @@ impl RemittanceHubContract {
         let daily_val: i128 = env.storage().persistent().get(&daily_key).unwrap_or(0);
         let weekly_val: i128 = env.storage().persistent().get(&weekly_key).unwrap_or(0);
 
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &daily_key, &(daily_val + value));
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("hub"), &weekly_key, &(weekly_val + value));
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("hub"),
+            &daily_key,
+            &(daily_val + value),
+        );
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("hub"),
+            &weekly_key,
+            &(weekly_val + value),
+        );
 
         events::emit(
             &env,
@@ -3121,15 +3308,15 @@ mod governance_tests {
         let b = Address::generate(&env);
 
         assert_eq!(client.get_admin_threshold(), 1);
-        client.rotate_signers(&vec![&env, admin.clone()], &vec![&env, a.clone(), b.clone()], &2);
+        client.rotate_signers(
+            &vec![&env, admin.clone()],
+            &vec![&env, a.clone(), b.clone()],
+            &2,
+        );
         assert_eq!(client.get_admin_threshold(), 2);
         assert_eq!(client.get_admin_signers().len(), 2);
 
-        let short = client.try_rotate_signers(
-            &vec![&env, a.clone()],
-            &vec![&env, a.clone()],
-            &1,
-        );
+        let short = client.try_rotate_signers(&vec![&env, a.clone()], &vec![&env, a.clone()], &1);
         assert_eq!(short, Err(Ok(RemittanceError::QuorumNotMet)));
     }
 
@@ -3138,11 +3325,8 @@ mod governance_tests {
         let env = Env::default();
         let (client, admin) = setup(&env);
         let a = Address::generate(&env);
-        let result = client.try_rotate_signers(
-            &vec![&env, admin.clone()],
-            &vec![&env, a.clone()],
-            &2,
-        );
+        let result =
+            client.try_rotate_signers(&vec![&env, admin.clone()], &vec![&env, a.clone()], &2);
         assert_eq!(result, Err(Ok(RemittanceError::InvalidSignerConfig)));
     }
 

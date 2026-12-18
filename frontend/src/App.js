@@ -10,7 +10,8 @@ import EmailPreferences from "./components/EmailPreferences";
 import ExportSchedules from "./components/ExportSchedules";
 import ErrorBoundary from "./components/ErrorBoundary";
 import TransactionHistory from "./pages/TransactionHistory";
-import Onboarding from "./components/Onboarding";
+import Onboarding, { shouldShowOnboarding } from "./components/Onboarding";
+import TourSettings from "./components/TourSettings";
 import { WalletProvider } from "./contexts/WalletContext";
 import { translations, getTranslation } from "./locales/i18n";
 import "./App.css";
@@ -107,11 +108,16 @@ function App() {
     localStorage.setItem("gpay_lang", lang);
   }, [lang]);
 
+  // #515 — open the tour on first load only: not once it was completed or
+  // skipped, and not for a user who has already sent a remittance.
   useEffect(() => {
-    const completed = localStorage.getItem("gpay_onboarding_completed");
-    if (!completed) {
-      setShowOnboarding(true);
-    }
+    let active = true;
+    shouldShowOnboarding().then((show) => {
+      if (active && show) setShowOnboarding(true);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Provide fallback: lang -> en -> key
@@ -326,7 +332,15 @@ function AppShell({
                   <Route path="/invoices" element={<InvoiceViewer />} />
                   <Route path="/transactions" element={<TransactionHistory />} />
                   <Route path="/exports" element={<ExportSchedules />} />
-                  <Route path="/preferences" element={<EmailPreferences />} />
+                  <Route
+                    path="/preferences"
+                    element={
+                      <>
+                        <EmailPreferences />
+                        <TourSettings onShowTour={() => setShowOnboarding(true)} />
+                      </>
+                    }
+                  />
                 </Routes>
               </main>
             </ErrorBoundary>

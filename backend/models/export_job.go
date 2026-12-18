@@ -1,8 +1,6 @@
 package models
 
 import (
-	"database/sql/driver"
-	"encoding/json"
 	"time"
 
 	"gorm.io/datatypes"
@@ -20,7 +18,7 @@ type ExportJob struct {
 	FilePath     string             `json:"file_path,omitempty"`
 	ErrorMessage string             `json:"error_message,omitempty"`
 	RowCount     int32              `json:"row_count"`
-	Filters      datatypes.JSONType `gorm:"type:jsonb" json:"filters,omitempty"`
+	Filters      datatypes.JSON     `gorm:"type:jsonb" json:"filters,omitempty"`
 }
 
 func (ExportJob) TableName() string {

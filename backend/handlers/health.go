@@ -12,6 +12,7 @@ import (
 	"github.com/Gpay-Remit/gpay-remit/config"
 	"github.com/Gpay-Remit/gpay-remit/lifecycle"
 	"github.com/Gpay-Remit/gpay-remit/metrics"
+	"github.com/Gpay-Remit/gpay-remit/utils"
 	"gorm.io/gorm"
 )
 
@@ -19,6 +20,9 @@ type HealthHandler struct {
 	DB          *gorm.DB
 	Cfg         *config.Config
 	RedisClient *redis.Client
+	// Contracts reads on-chain contract state for /health/contracts. When nil
+	// it is built from Cfg.SorobanRPCURL on first use.
+	Contracts utils.ContractViewCaller
 }
 
 func NewHealthHandler(db *gorm.DB, cfg *config.Config) *HealthHandler {
@@ -234,4 +238,46 @@ func (h *HealthHandler) checkRedis() dependencyStatus {
 	}
 	metrics.RedisUp.Set(1)
 	return dependencyStatus{Status: "healthy", Latency: time.Since(start).String()}
+}
+
+// contractHealthTimeout bounds the whole /health/contracts check. The views of
+// every contract run concurrently, so this is the slowest single RPC call.
+const contractHealthTimeout = 8 * time.Second
+
+func (h *HealthHandler) contractCaller() utils.ContractViewCaller {
+	if h.Contracts != nil {
+		return h.Contracts
+	}
+	return utils.NewSorobanContractReader(h.Cfg.SorobanRPCURL, h.Cfg.NetworkPassphrase)
+}
+
+// ContractHealth reports the on-chain state of the remittance hub and payment
+// escrow contracts: pause state, admin, version, oracle, AML and KYC config
+// (#513).
+//
+// Responds 200 when every configured contract is healthy, degraded (readable
+// but with a missing config or a failed optional read) or none is configured,
+// and 503 when any contract is paused or its state cannot be read, so the
+// endpoint can be used directly by an uptime probe.
+func (h *HealthHandler) ContractHealth(c *gin.Context) {
+	var targets []utils.ContractTarget
+	if h.Cfg != nil {
+		targets = utils.DefaultContractTargets(h.Cfg.ContractID, h.Cfg.EscrowContractID)
+	}
+
+	ctx, cancel := context.WithTimeout(c.Request.Context(), contractHealthTimeout)
+	defer cancel()
+
+	var report utils.ContractHealthReport
+	if len(targets) == 0 {
+		report = utils.CheckContracts(ctx, nil, nil)
+	} else {
+		report = utils.CheckContracts(ctx, h.contractCaller(), targets)
+	}
+
+	status := http.StatusOK
+	if report.Status == utils.ContractStatusPaused || report.Status == utils.ContractStatusUnreachable {
+		status = http.StatusServiceUnavailable
+	}
+	c.JSON(status, report)
 }

@@ -1,8 +1,13 @@
 package utils
 
 import (
+	"bytes"
 	"context"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
+	"io"
+	"math/big"
 	"net/http"
 	"strings"
 	"time"
@@ -11,7 +16,9 @@ import (
 	"github.com/sirupsen/logrus"
 	"github.com/stellar/go/clients/horizonclient"
 	"github.com/stellar/go/keypair"
+	"github.com/stellar/go/strkey"
 	"github.com/stellar/go/txnbuild"
+	"github.com/stellar/go/xdr"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -391,4 +398,217 @@ func StartHorizonMonitor(ctx context.Context, horizonURL string, interval time.D
 			}
 		}
 	}()
+}
+
+// ── Read-only Soroban contract calls (#513) ──────────────────────────────
+
+// simulationSourceAccount is the all-zero account. simulateTransaction does
+// not load or charge the source of a read-only call, so any well-formed
+// account works; the Stellar CLI uses this same one for read-only simulations.
+const simulationSourceAccount = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"
+
+// ContractViewCaller invokes a zero-argument, read-only contract function and
+// returns its result.
+type ContractViewCaller interface {
+	CallView(ctx context.Context, contractID, function string) (xdr.ScVal, error)
+}
+
+// SorobanContractReader calls contract view functions through Soroban RPC
+// simulateTransaction. Nothing is signed or submitted, so it needs no keys and
+// costs no fees.
+type SorobanContractReader struct {
+	rpcURL            string
+	networkPassphrase string
+	client            *http.Client
+}
+
+func NewSorobanContractReader(rpcURL, networkPassphrase string) *SorobanContractReader {
+	return &SorobanContractReader{
+		rpcURL:            strings.TrimSpace(rpcURL),
+		networkPassphrase: networkPassphrase,
+		client:            &http.Client{Timeout: 5 * time.Second},
+	}
+}
+
+type sorobanRPCRequest struct {
+	JSONRPC string      `json:"jsonrpc"`
+	ID      int         `json:"id"`
+	Method  string      `json:"method"`
+	Params  interface{} `json:"params"`
+}
+
+type sorobanRPCResponse struct {
+	Result *struct {
+		Error   string `json:"error"`
+		Results []struct {
+			XDR string `json:"xdr"`
+		} `json:"results"`
+	} `json:"result"`
+	Error *struct {
+		Code    int    `json:"code"`
+		Message string `json:"message"`
+	} `json:"error"`
+}
+
+// BuildViewCallEnvelope returns the unsigned base64 transaction envelope that
+// invokes function on contractID with no arguments.
+func BuildViewCallEnvelope(contractID, function, networkPassphrase string) (string, error) {
+	raw, err := strkey.Decode(strkey.VersionByteContract, contractID)
+	if err != nil {
+		return "", fmt.Errorf("invalid contract id %q: %w", contractID, err)
+	}
+	var cid xdr.ContractId
+	copy(cid[:], raw)
+
+	op := &txnbuild.InvokeHostFunction{
+		HostFunction: xdr.HostFunction{
+			Type: xdr.HostFunctionTypeHostFunctionTypeInvokeContract,
+			InvokeContract: &xdr.InvokeContractArgs{
+				ContractAddress: xdr.ScAddress{Type: xdr.ScAddressTypeScAddressTypeContract, ContractId: &cid},
+				FunctionName:    xdr.ScSymbol(function),
+				Args:            xdr.ScVec{},
+			},
+		},
+	}
+	tx, err := txnbuild.NewTransaction(txnbuild.TransactionParams{
+		SourceAccount:        &txnbuild.SimpleAccount{AccountID: simulationSourceAccount, Sequence: 0},
+		IncrementSequenceNum: true,
+		Operations:           []txnbuild.Operation{op},
+		BaseFee:              txnbuild.MinBaseFee,
+		Preconditions:        txnbuild.Preconditions{TimeBounds: txnbuild.NewInfiniteTimeout()},
+	})
+	if err != nil {
+		return "", fmt.Errorf("build %s call: %w", function, err)
+	}
+	return tx.Base64()
+}
+
+// CallView simulates a call to a zero-argument contract function and returns
+// the decoded return value.
+func (r *SorobanContractReader) CallView(ctx context.Context, contractID, function string) (xdr.ScVal, error) {
+	if r.rpcURL == "" {
+		return xdr.ScVal{}, fmt.Errorf("soroban rpc url not configured")
+	}
+	envelope, err := BuildViewCallEnvelope(contractID, function, r.networkPassphrase)
+	if err != nil {
+		return xdr.ScVal{}, err
+	}
+	body, err := json.Marshal(sorobanRPCRequest{
+		JSONRPC: "2.0", ID: 1, Method: "simulateTransaction",
+		Params: map[string]string{"transaction": envelope},
+	})
+	if err != nil {
+		return xdr.ScVal{}, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, r.rpcURL, bytes.NewReader(body))
+	if err != nil {
+		return xdr.ScVal{}, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := r.client.Do(req)
+	if err != nil {
+		return xdr.ScVal{}, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return xdr.ScVal{}, fmt.Errorf("soroban rpc returned HTTP %d", resp.StatusCode)
+	}
+	var out sorobanRPCResponse
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&out); err != nil {
+		return xdr.ScVal{}, fmt.Errorf("decode soroban rpc response: %w", err)
+	}
+	if out.Error != nil {
+		return xdr.ScVal{}, fmt.Errorf("soroban rpc: %s", out.Error.Message)
+	}
+	if out.Result == nil {
+		return xdr.ScVal{}, fmt.Errorf("soroban rpc: empty result")
+	}
+	if out.Result.Error != "" {
+		return xdr.ScVal{}, fmt.Errorf("%s failed: %s", function, firstLine(out.Result.Error))
+	}
+	if len(out.Result.Results) == 0 {
+		return xdr.ScVal{}, fmt.Errorf("%s returned no result", function)
+	}
+	var val xdr.ScVal
+	if err := xdr.SafeUnmarshalBase64(out.Result.Results[0].XDR, &val); err != nil {
+		return xdr.ScVal{}, fmt.Errorf("decode %s result: %w", function, err)
+	}
+	return val, nil
+}
+
+// firstLine trims a simulation error, which carries a multi-line diagnostic
+// event dump, down to its summary.
+func firstLine(s string) string {
+	if i := strings.IndexByte(s, '\n'); i >= 0 {
+		s = s[:i]
+	}
+	return strings.TrimSpace(s)
+}
+
+// ScValToNative converts a contract return value into plain JSON-friendly Go
+// values. A #[contracttype] struct becomes a map keyed by field name, an
+// Option::None becomes nil, an address becomes its G…/C… string and 128-bit
+// integers become decimal strings so no precision is lost in JSON.
+func ScValToNative(v xdr.ScVal) interface{} {
+	switch v.Type {
+	case xdr.ScValTypeScvVoid:
+		return nil
+	case xdr.ScValTypeScvBool:
+		// The zero ScVal has type Bool and no value; return nil, not a panic.
+		if v.B == nil {
+			return nil
+		}
+		return *v.B
+	case xdr.ScValTypeScvU32:
+		return uint32(*v.U32)
+	case xdr.ScValTypeScvI32:
+		return int32(*v.I32)
+	case xdr.ScValTypeScvU64:
+		return uint64(*v.U64)
+	case xdr.ScValTypeScvI64:
+		return int64(*v.I64)
+	case xdr.ScValTypeScvTimepoint:
+		return uint64(*v.Timepoint)
+	case xdr.ScValTypeScvDuration:
+		return uint64(*v.Duration)
+	case xdr.ScValTypeScvU128:
+		n := new(big.Int).Lsh(new(big.Int).SetUint64(uint64(v.U128.Hi)), 64)
+		return n.Or(n, new(big.Int).SetUint64(uint64(v.U128.Lo))).String()
+	case xdr.ScValTypeScvI128:
+		n := new(big.Int).Lsh(big.NewInt(int64(v.I128.Hi)), 64)
+		return n.Add(n, new(big.Int).SetUint64(uint64(v.I128.Lo))).String()
+	case xdr.ScValTypeScvBytes:
+		return hex.EncodeToString(*v.Bytes)
+	case xdr.ScValTypeScvString:
+		return string(*v.Str)
+	case xdr.ScValTypeScvSymbol:
+		return string(*v.Sym)
+	case xdr.ScValTypeScvAddress:
+		s, err := v.Address.String()
+		if err != nil {
+			return nil
+		}
+		return s
+	case xdr.ScValTypeScvVec:
+		if v.Vec == nil || *v.Vec == nil {
+			return []interface{}{}
+		}
+		out := make([]interface{}, 0, len(**v.Vec))
+		for _, item := range **v.Vec {
+			out = append(out, ScValToNative(item))
+		}
+		return out
+	case xdr.ScValTypeScvMap:
+		if v.Map == nil || *v.Map == nil {
+			return map[string]interface{}{}
+		}
+		out := make(map[string]interface{}, len(**v.Map))
+		for _, entry := range **v.Map {
+			key := ScValToNative(entry.Key)
+			out[fmt.Sprint(key)] = ScValToNative(entry.Val)
+		}
+		return out
+	default:
+		return v.Type.String()
+	}
 }

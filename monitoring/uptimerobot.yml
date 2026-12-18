@@ -64,6 +64,24 @@ monitors:
       - health
       - critical
 
+  - friendly_name: "[Gpay-Remit] Contract Health"
+    url: https://gpay-remit.example.com/health/contracts
+    type: 1
+    interval: 300
+    timeout: 30
+    http_method: GET
+    expected_status_code: 200     # 503 when a contract is paused or unreadable (#513)
+    alert_contacts:
+      - *email_ops
+      - *slack_ops
+      - *webhook_ops
+    alert_threshold: 1
+    alert_reminder: 30
+    tags:
+      - health
+      - contracts
+      - critical
+
   - friendly_name: "[Gpay-Remit] Readiness Probe"
     url: https://gpay-remit.example.com/health/ready
     type: 1

@@ -107,7 +107,9 @@ pub fn set_config<E: Copy>(
         }
         seen.push_back(signer);
     }
-    env.storage().instance().set(&AdminKey::Signers, new_signers);
+    env.storage()
+        .instance()
+        .set(&AdminKey::Signers, new_signers);
     env.storage()
         .instance()
         .set(&AdminKey::Threshold, &new_threshold);

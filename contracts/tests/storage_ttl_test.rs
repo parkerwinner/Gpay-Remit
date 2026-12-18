@@ -4,7 +4,10 @@
 //! entry alive across more than 7 days of ledgers.
 
 use gpay_remit_contracts::remittance_hub::{RemittanceHubContract, RemittanceHubContractClient};
-use soroban_sdk::{testutils::{Address as _, Ledger}, Address, Env};
+use soroban_sdk::{
+    testutils::{Address as _, Ledger},
+    Address, Env,
+};
 
 /// Roughly one ledger every 5 seconds.
 const LEDGERS_PER_DAY: u32 = 17_280;

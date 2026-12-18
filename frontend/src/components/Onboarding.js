@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
+import { getRemittances } from "../services/api";
 import "./Onboarding.css";
 
 const ONBOARDING_STEPS = [
@@ -64,18 +65,93 @@ const ONBOARDING_STEPS = [
   },
 ];
 
-const STORAGE_KEY = "gpay_onboarding_completed";
+export const ONBOARDING_STORAGE_KEY = "gpay_onboarding_completed";
+
+// #515 — fallback for when localStorage is unavailable (private mode, blocked
+// storage): the tour is then at least not shown again in this session.
+let completedInMemory = false;
+
+/** True once the tour has been finished, skipped or closed. */
+export function isOnboardingCompleted() {
+  if (completedInMemory) return true;
+  try {
+    return localStorage.getItem(ONBOARDING_STORAGE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+/** Remember that the user has seen the tour, so it is not shown on every visit. */
+export function markOnboardingCompleted() {
+  completedInMemory = true;
+  try {
+    localStorage.setItem(ONBOARDING_STORAGE_KEY, "true");
+  } catch {
+    // storage unavailable: the in-memory flag still covers this session
+  }
+}
+
+/** Forget the completion flag ("Show tour again" in Preferences). */
+export function resetOnboarding() {
+  completedInMemory = false;
+  try {
+    localStorage.removeItem(ONBOARDING_STORAGE_KEY);
+  } catch {
+    // storage unavailable: nothing persisted to clear
+  }
+}
+
+/**
+ * Resolves true if the user already has at least one remittance, in which
+ * case they know the product and the tour is not shown automatically.
+ * Any failure (signed out, offline) resolves false: a new user sees the tour.
+ */
+export async function hasSentRemittance() {
+  try {
+    // One fast, non-retried request: this only decides whether to show a tour.
+    const res = await getRemittances(1, 1, { timeout: 5000, _retryCount: 3 });
+    const body = res?.data;
+    if (Array.isArray(body)) return body.length > 0;
+    if (body && typeof body === "object") {
+      const total = typeof body.total_count === "number" ? body.total_count : body.total;
+      if (typeof total === "number") return total > 0;
+      return Array.isArray(body.data) && body.data.length > 0;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Decides on first load whether to open the tour: not if it was already
+ * completed or skipped, and not if the user has already sent a remittance
+ * (which also marks it completed so the request is not repeated).
+ */
+export async function shouldShowOnboarding() {
+  if (isOnboardingCompleted()) return false;
+  if (await hasSentRemittance()) {
+    markOnboardingCompleted();
+    return false;
+  }
+  return true;
+}
 
 export function Onboarding({ isOpen, onClose, onComplete }) {
   const [currentStep, setCurrentStep] = useState(0);
 
+  // Reopening the tour ("Tour" button, "Show tour again") starts from step 1.
+  useEffect(() => {
+    if (isOpen) setCurrentStep(0);
+  }, [isOpen]);
+
   const handleClose = useCallback(() => {
-    localStorage.setItem(STORAGE_KEY, "true");
+    markOnboardingCompleted();
     if (onClose) onClose();
   }, [onClose]);
 
   const handleFinish = useCallback(() => {
-    localStorage.setItem(STORAGE_KEY, "true");
+    markOnboardingCompleted();
     if (onComplete) onComplete();
     if (onClose) onClose();
   }, [onClose, onComplete]);

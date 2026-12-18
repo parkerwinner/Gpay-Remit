@@ -120,3 +120,108 @@ describe("TransactionHistory Payment Tags (#455)", () => {
     });
   });
 });
+
+describe("TransactionHistory details modal (#514)", () => {
+  const tx = {
+    id: 42,
+    sender_id: 7,
+    recipient_id: 9,
+    amount: 2500,
+    currency: "USD",
+    status: "completed",
+    created_at: "2026-01-02T00:00:00Z",
+    tx_hash: "abc123hash",
+    tags: [],
+  };
+
+  beforeEach(() => {
+    api.getRemittances.mockResolvedValue({ data: { data: [tx], total_count: 1 } });
+    api.getTagSummary.mockResolvedValue({ data: { tags: [] } });
+    api.autocompleteTags.mockResolvedValue({ data: { tags: [] } });
+  });
+
+  afterEach(() => {
+    jest.clearAllMocks();
+    document.body.style.overflow = "";
+  });
+
+  const renderPage = () =>
+    render(
+      <MemoryRouter initialEntries={["/transactions"]}>
+        <TransactionHistory />
+      </MemoryRouter>
+    );
+
+  const findRow = async () => {
+    await screen.findAllByRole("button", { name: "View details for transaction 42" });
+    return screen.getAllByRole("button", { name: "View details for transaction 42" })[0];
+  };
+
+  test("clicking a row opens the details modal with focus on the close button", async () => {
+    renderPage();
+    const row = await findRow();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    fireEvent.click(row);
+
+    const dialog = screen.getByRole("dialog", { name: "Transaction #42" });
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(screen.getByText("abc123hash")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Close transaction details" })).toHaveFocus();
+    expect(document.body.style.overflow).toBe("hidden");
+  });
+
+  test("Enter on a focused row opens the modal", async () => {
+    renderPage();
+    const row = await findRow();
+    fireEvent.keyDown(row, { key: "Enter" });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  test("Escape closes the modal and returns focus to the row", async () => {
+    renderPage();
+    const row = await findRow();
+    row.focus();
+    fireEvent.click(row);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(row).toHaveFocus();
+    expect(document.body.style.overflow).toBe("");
+  });
+
+  test("close button, Close action and overlay click all dismiss the modal", async () => {
+    renderPage();
+    const row = await findRow();
+
+    fireEvent.click(row);
+    fireEvent.click(screen.getByRole("button", { name: "Close transaction details" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    fireEvent.click(row);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    fireEvent.click(row);
+    const overlay = screen.getByRole("dialog");
+    fireEvent.mouseDown(overlay);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  test("Tab is trapped inside the modal", async () => {
+    renderPage();
+    fireEvent.click(await findRow());
+
+    const closeIcon = screen.getByRole("button", { name: "Close transaction details" });
+    const closeAction = screen.getByRole("button", { name: "Close" });
+
+    closeAction.focus();
+    fireEvent.keyDown(window, { key: "Tab" });
+    expect(closeIcon).toHaveFocus();
+
+    fireEvent.keyDown(window, { key: "Tab", shiftKey: true });
+    expect(closeAction).toHaveFocus();
+  });
+});

@@ -206,12 +206,42 @@ var (
 		},
 	)
 
+	CacheOperationsTotal = prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Namespace: "gpay_remit",
+			Name:      "cache_operations_total",
+			Help:      "Cache operations by operation and outcome (hit, miss, success, error, unavailable).",
+		},
+		[]string{"operation", "result"},
+	)
+
 	RedisEvictedKeysTotal = prometheus.NewCounter(
 		prometheus.CounterOpts{
 			Namespace: "gpay_remit",
 			Name:      "redis_evicted_keys_total",
 			Help:      "Total number of keys evicted by Redis, sampled from INFO stats.",
 		},
+	)
+
+	// ContractUp is 1 when the contract's pause state could be read over
+	// Soroban RPC, 0 when it could not (#513).
+	ContractUp = prometheus.NewGaugeVec(
+		prometheus.GaugeOpts{
+			Namespace: "gpay_remit",
+			Name:      "contract_up",
+			Help:      "1 if the contract's state was read over Soroban RPC on the last check, 0 otherwise.",
+		},
+		[]string{"contract"},
+	)
+
+	// ContractPaused is 1 while the contract reports itself paused (#513).
+	ContractPaused = prometheus.NewGaugeVec(
+		prometheus.GaugeOpts{
+			Namespace: "gpay_remit",
+			Name:      "contract_paused",
+			Help:      "1 if the contract reported itself paused on the last check, 0 otherwise.",
+		},
+		[]string{"contract"},
 	)
 
 	StellarHorizonUp = prometheus.NewGauge(
@@ -275,8 +305,11 @@ func init() {
 		HTTPRequestsTotal,
 		RedisUp,
 		RedisCommandLatency,
+		CacheOperationsTotal,
 		RedisEvictedKeysTotal,
 		StellarHorizonUp,
+		ContractUp,
+		ContractPaused,
 		DBConnectionsInUse,
 		DBConnectionsMax,
 		HTTPRequestDuration,

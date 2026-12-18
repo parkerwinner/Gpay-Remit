@@ -129,8 +129,18 @@ pub fn init_pause_config(
         pause_expiration: None,
     };
 
-    crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("pause"), &PauseStorageKey::Config, &config);
-    crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("pause"), &PauseStorageKey::PauseState, &false);
+    crate::storage::set_persistent_indexed(
+        &env,
+        soroban_sdk::symbol_short!("pause"),
+        &PauseStorageKey::Config,
+        &config,
+    );
+    crate::storage::set_persistent_indexed(
+        &env,
+        soroban_sdk::symbol_short!("pause"),
+        &PauseStorageKey::PauseState,
+        &false,
+    );
 
     env.events().publish(
         (symbol_short!("pause"), symbol_short!("init")),
@@ -155,7 +165,12 @@ pub fn add_signer(env: &Env, admin: &Address, signer: &Address) -> Result<(), Pa
     }
 
     config.signers.push_back(signer.clone());
-    crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("pause"), &PauseStorageKey::Config, &config);
+    crate::storage::set_persistent_indexed(
+        &env,
+        soroban_sdk::symbol_short!("pause"),
+        &PauseStorageKey::Config,
+        &config,
+    );
 
     env.events().publish(
         (symbol_short!("pause"), symbol_short!("sig_add")),
@@ -195,7 +210,12 @@ pub fn remove_signer(env: &Env, admin: &Address, signer: &Address) -> Result<(),
     }
 
     config.signers = new_signers;
-    crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("pause"), &PauseStorageKey::Config, &config);
+    crate::storage::set_persistent_indexed(
+        &env,
+        soroban_sdk::symbol_short!("pause"),
+        &PauseStorageKey::Config,
+        &config,
+    );
 
     env.events().publish(
         (symbol_short!("pause"), symbol_short!("signer_rm")),
@@ -272,8 +292,18 @@ pub fn vote_pause(env: &Env, signer: &Address) -> Result<(), PauseError> {
             .sequence()
             .saturating_add(config.pause_duration);
         config.pause_expiration = Some(expiration);
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("pause"), &PauseStorageKey::Config, &config);
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("pause"), &PauseStorageKey::PauseState, &true);
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("pause"),
+            &PauseStorageKey::Config,
+            &config,
+        );
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("pause"),
+            &PauseStorageKey::PauseState,
+            &true,
+        );
         env.storage()
             .persistent()
             .remove(&PauseStorageKey::ActiveVote);
@@ -283,7 +313,12 @@ pub fn vote_pause(env: &Env, signer: &Address) -> Result<(), PauseError> {
             (vote.vote_count, expiration),
         );
     } else {
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("pause"), &PauseStorageKey::ActiveVote, &vote);
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("pause"),
+            &PauseStorageKey::ActiveVote,
+            &vote,
+        );
     }
 
     Ok(())
@@ -350,8 +385,18 @@ pub fn vote_unpause(env: &Env, signer: &Address) -> Result<(), PauseError> {
 
     if vote.vote_count >= config.quorum {
         config.pause_expiration = None;
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("pause"), &PauseStorageKey::Config, &config);
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("pause"), &PauseStorageKey::PauseState, &false);
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("pause"),
+            &PauseStorageKey::Config,
+            &config,
+        );
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("pause"),
+            &PauseStorageKey::PauseState,
+            &false,
+        );
         env.storage()
             .persistent()
             .remove(&PauseStorageKey::ActiveVote);
@@ -361,7 +406,12 @@ pub fn vote_unpause(env: &Env, signer: &Address) -> Result<(), PauseError> {
             vote.vote_count,
         );
     } else {
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("pause"), &PauseStorageKey::ActiveVote, &vote);
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("pause"),
+            &PauseStorageKey::ActiveVote,
+            &vote,
+        );
     }
 
     Ok(())
@@ -396,8 +446,18 @@ fn expire_pause_if_due(env: &Env) {
     }
 
     config.pause_expiration = None;
-    crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("pause"), &PauseStorageKey::Config, &config);
-    crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("pause"), &PauseStorageKey::PauseState, &false);
+    crate::storage::set_persistent_indexed(
+        &env,
+        soroban_sdk::symbol_short!("pause"),
+        &PauseStorageKey::Config,
+        &config,
+    );
+    crate::storage::set_persistent_indexed(
+        &env,
+        soroban_sdk::symbol_short!("pause"),
+        &PauseStorageKey::PauseState,
+        &false,
+    );
 
     env.events().publish(
         (symbol_short!("pause"), symbol_short!("expired")),
@@ -454,7 +514,12 @@ pub fn extend_pause(env: &Env, admin: &Address, new_expiration: u32) -> Result<(
     }
 
     config.pause_expiration = Some(new_expiration);
-    crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("pause"), &PauseStorageKey::Config, &config);
+    crate::storage::set_persistent_indexed(
+        &env,
+        soroban_sdk::symbol_short!("pause"),
+        &PauseStorageKey::Config,
+        &config,
+    );
 
     env.events().publish(
         (symbol_short!("pause"), symbol_short!("extended")),
@@ -491,7 +556,12 @@ pub fn pause_function(env: &Env, admin: &Address, fn_name: Symbol) -> Result<(),
         return Err(PauseError::Unauthorized);
     }
 
-    crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("pause"), &PauseStorageKey::FunctionPause(fn_name.clone()), &true);
+    crate::storage::set_persistent_indexed(
+        &env,
+        soroban_sdk::symbol_short!("pause"),
+        &PauseStorageKey::FunctionPause(fn_name.clone()),
+        &true,
+    );
     env.events()
         .publish((symbol_short!("fn_paused"), fn_name.clone()), true);
     Ok(())
@@ -509,7 +579,12 @@ pub fn unpause_function(env: &Env, admin: &Address, fn_name: Symbol) -> Result<(
         return Err(PauseError::Unauthorized);
     }
 
-    crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("pause"), &PauseStorageKey::FunctionPause(fn_name.clone()), &false);
+    crate::storage::set_persistent_indexed(
+        &env,
+        soroban_sdk::symbol_short!("pause"),
+        &PauseStorageKey::FunctionPause(fn_name.clone()),
+        &false,
+    );
     env.events()
         .publish((symbol_short!("fn_paused"), fn_name.clone()), false);
     Ok(())

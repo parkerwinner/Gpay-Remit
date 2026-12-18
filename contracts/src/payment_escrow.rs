@@ -1323,7 +1323,12 @@ impl PaymentEscrowContract {
             expiry,
         };
 
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("escrow"), &KycDataKey::Whitelist(account.clone()), &record);
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("escrow"),
+            &KycDataKey::Whitelist(account.clone()),
+            &record,
+        );
 
         events::emit(
             &env,
@@ -1355,7 +1360,12 @@ impl PaymentEscrowContract {
             expiry: 0,
         };
 
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("escrow"), &KycDataKey::Whitelist(account.clone()), &record);
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("escrow"),
+            &KycDataKey::Whitelist(account.clone()),
+            &record,
+        );
 
         events::emit(
             &env,
@@ -1379,7 +1389,12 @@ impl PaymentEscrowContract {
             return Err(Error::Unauthorized);
         }
 
-        crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("escrow"), &KycDataKey::TrustedIssuer(issuer.clone()), &true);
+        crate::storage::set_persistent_indexed(
+            &env,
+            soroban_sdk::symbol_short!("escrow"),
+            &KycDataKey::TrustedIssuer(issuer.clone()),
+            &true,
+        );
 
         events::emit(
             &env,
@@ -1478,7 +1493,12 @@ impl PaymentEscrowContract {
                             0
                         },
                     };
-                    crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("escrow"), &KycDataKey::Whitelist(account.clone()), &record);
+                    crate::storage::set_persistent_indexed(
+                        &env,
+                        soroban_sdk::symbol_short!("escrow"),
+                        &KycDataKey::Whitelist(account.clone()),
+                        &record,
+                    );
 
                     events::emit(
                         &env,
@@ -1681,7 +1701,10 @@ impl PaymentEscrowContract {
         env.storage()
             .instance()
             .set(&DataKey::Escrow(counter), &escrow);
-        env.storage().instance().set(&DataKey::EscrowCreatedLedger(counter), &env.ledger().sequence());
+        env.storage().instance().set(
+            &DataKey::EscrowCreatedLedger(counter),
+            &env.ledger().sequence(),
+        );
         env.storage()
             .instance()
             .set(&DataKey::EscrowCounter, &counter);
@@ -1810,7 +1833,10 @@ impl PaymentEscrowContract {
         env.storage()
             .instance()
             .set(&DataKey::Escrow(counter), &escrow);
-        env.storage().instance().set(&DataKey::EscrowCreatedLedger(counter), &env.ledger().sequence());
+        env.storage().instance().set(
+            &DataKey::EscrowCreatedLedger(counter),
+            &env.ledger().sequence(),
+        );
         env.storage()
             .instance()
             .set(&DataKey::EscrowCounter, &counter);
@@ -4516,10 +4542,7 @@ impl PaymentEscrowContract {
 
         // The admin, or an arbitrator assigned to this dispute, may resolve it (#534).
         let admin: Address = env.storage().instance().get(&DataKey::Admin).unwrap();
-        let stored: Option<Dispute> = env
-            .storage()
-            .instance()
-            .get(&DataKey::Dispute(escrow_id));
+        let stored: Option<Dispute> = env.storage().instance().get(&DataKey::Dispute(escrow_id));
         let is_arbitrator = stored
             .as_ref()
             .map(|d| d.arbitrators.iter().any(|a| a == caller))
@@ -4685,6 +4708,25 @@ impl PaymentEscrowContract {
         env.storage().instance().get(&DataKey::Admin)
     }
 
+    /// Return `true` if the contract is paused. Read-only, used by the
+    /// backend's contract health report (#513).
+    pub fn is_paused(env: Env) -> bool {
+        upgradeable::is_paused(&env)
+    }
+
+    /// Whether KYC enforcement is switched on for new escrows (#513).
+    pub fn is_kyc_enabled(env: Env) -> bool {
+        env.storage()
+            .instance()
+            .get(&DataKey::KycEnabled)
+            .unwrap_or(false)
+    }
+
+    /// The KYC configuration, if `configure_kyc` has been called (#513).
+    pub fn get_kyc_config(env: Env) -> Option<KycConfig> {
+        env.storage().instance().get(&DataKey::KycConfig)
+    }
+
     pub fn get_admin_signers(env: Env) -> Vec<Address> {
         admin_multisig::signers(&env)
     }
@@ -4702,7 +4744,12 @@ impl PaymentEscrowContract {
         new_threshold: u32,
     ) -> Result<(), Error> {
         admin_multisig::require_quorum(&env, &approvers, Error::QuorumNotMet)?;
-        admin_multisig::set_config(&env, &new_signers, new_threshold, Error::InvalidSignerConfig)?;
+        admin_multisig::set_config(
+            &env,
+            &new_signers,
+            new_threshold,
+            Error::InvalidSignerConfig,
+        )?;
         admin_multisig::emit_governance(
             &env,
             symbol_short!("rotate"),
@@ -4714,7 +4761,11 @@ impl PaymentEscrowContract {
 
     /// Sets how long a proposed admin must wait before accepting. `approvers`
     /// must meet the current threshold.
-    pub fn set_admin_timelock(env: Env, approvers: Vec<Address>, seconds: u64) -> Result<(), Error> {
+    pub fn set_admin_timelock(
+        env: Env,
+        approvers: Vec<Address>,
+        seconds: u64,
+    ) -> Result<(), Error> {
         admin_multisig::require_quorum(&env, &approvers, Error::QuorumNotMet)?;
         admin_multisig::set_timelock(&env, seconds);
         admin_multisig::emit_governance(
@@ -7634,12 +7685,8 @@ mod test {
         let evidence_hash = BytesN::from_array(&env, &[0u8; 32]);
 
         env.ledger().with_mut(|li| li.sequence_number += 11);
-        let result = client.try_raise_dispute(
-            &escrow_id,
-            &sender,
-            &DisputeReason::Other,
-            &evidence_hash,
-        );
+        let result =
+            client.try_raise_dispute(&escrow_id, &sender, &DisputeReason::Other, &evidence_hash);
         assert_eq!(result, Err(Ok(Error::DisputeWindowClosed)));
     }
 
@@ -7732,10 +7779,8 @@ mod test {
 
         // A non-signer cannot approve.
         let outsider = Address::generate(&env);
-        let outside = client.try_propose_admin(
-            &soroban_sdk::vec![&env, a.clone(), outsider],
-            &admin,
-        );
+        let outside =
+            client.try_propose_admin(&soroban_sdk::vec![&env, a.clone(), outsider], &admin);
         assert_eq!(outside, Err(Ok(Error::QuorumNotMet)));
     }
 

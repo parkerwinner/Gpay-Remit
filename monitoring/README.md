@@ -52,6 +52,7 @@ channels to ensure fast response times.
 | `GET /health` | Health | `200 OK` | Critical |
 | `GET /health/ready` | Health | `200 OK` | Critical |
 | `GET /health/live` | Health | `200 OK` | Critical |
+| `GET /health/contracts` | Contracts | `200 OK` (`503` when paused/unreadable) | Critical |
 | `POST /api/v1/auth/login` | Auth | `400/422` (reachability) | Critical |
 | `GET /api/v1/remittances` | API | `401` (service up) | Critical |
 | `GET /api/v1/fees/calculate` | API | `401` (service up) | Critical |

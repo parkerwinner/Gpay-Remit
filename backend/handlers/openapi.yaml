@@ -453,6 +453,66 @@ components:
         error:
           type: string
 
+    ContractHealthReport:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [healthy, degraded, paused, unreachable, unconfigured]
+        timestamp:
+          type: string
+          format: date-time
+        contracts:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContractState'
+    ContractState:
+      type: object
+      properties:
+        name:
+          type: string
+          enum: [remittance_hub, payment_escrow]
+        contract_id:
+          type: string
+          example: CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC
+        status:
+          type: string
+          enum: [healthy, degraded, paused, unreachable]
+        paused:
+          type: boolean
+        version:
+          type: integer
+        admin:
+          type: string
+          nullable: true
+        oracle_config:
+          type: object
+          additionalProperties: true
+          nullable: true
+        aml_config:
+          type: object
+          additionalProperties: true
+          nullable: true
+        kyc:
+          type: object
+          properties:
+            enabled:
+              type: boolean
+            config:
+              type: object
+              additionalProperties: true
+              nullable: true
+        warnings:
+          type: array
+          items:
+            type: string
+        errors:
+          type: object
+          description: Failed reads, keyed by report field
+          additionalProperties:
+            type: string
+        latency:
+          type: string
     HealthResponse:
       type: object
       properties:
@@ -2458,3 +2518,31 @@ paths:
       responses:
         '200':
           description: Service alive
+
+  /health/contracts:
+    servers:
+      - url: http://localhost:8080
+        description: Health probes are served at the root
+    get:
+      tags: [Health]
+      summary: On-chain contract health report
+      description: |
+        Reads the remittance hub (CONTRACT_ID) and payment escrow
+        (ESCROW_CONTRACT_ID) over Soroban RPC with read-only simulated calls:
+        pause state, admin, version, oracle, AML and KYC configuration.
+        A contract whose pause state cannot be read is `unreachable`; one that
+        is readable but has a missing config or a failed optional read is
+        `degraded`.
+      responses:
+        '200':
+          description: Contracts healthy, degraded, or none configured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractHealthReport'
+        '503':
+          description: A contract is paused or its state cannot be read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractHealthReport'

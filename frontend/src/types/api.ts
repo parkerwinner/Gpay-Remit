@@ -2385,6 +2385,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/health/contracts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * On-chain contract health report
+         * @description Reads the remittance hub (CONTRACT_ID) and payment escrow
+         *     (ESCROW_CONTRACT_ID) over Soroban RPC with read-only simulated calls:
+         *     pause state, admin, version, oracle, AML and KYC configuration.
+         *     A contract whose pause state cannot be read is `unreachable`; one that
+         *     is readable but has a missing config or a failed optional read is
+         *     `degraded`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Contracts healthy, degraded, or none configured */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContractHealthReport"];
+                    };
+                };
+                /** @description A contract is paused or its state cannot be read */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContractHealthReport"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2627,6 +2680,42 @@ export interface components {
             /** @example 2.3ms */
             latency?: string;
             error?: string;
+        };
+        ContractHealthReport: {
+            /** @enum {string} */
+            status?: "healthy" | "degraded" | "paused" | "unreachable" | "unconfigured";
+            /** Format: date-time */
+            timestamp?: string;
+            contracts?: components["schemas"]["ContractState"][];
+        };
+        ContractState: {
+            /** @enum {string} */
+            name?: "remittance_hub" | "payment_escrow";
+            /** @example CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC */
+            contract_id?: string;
+            /** @enum {string} */
+            status?: "healthy" | "degraded" | "paused" | "unreachable";
+            paused?: boolean;
+            version?: number;
+            admin?: string | null;
+            oracle_config?: {
+                [key: string]: unknown;
+            } | null;
+            aml_config?: {
+                [key: string]: unknown;
+            } | null;
+            kyc?: {
+                enabled?: boolean;
+                config?: {
+                    [key: string]: unknown;
+                } | null;
+            };
+            warnings?: string[];
+            /** @description Failed reads, keyed by report field */
+            errors?: {
+                [key: string]: string;
+            };
+            latency?: string;
         };
         HealthResponse: {
             /**

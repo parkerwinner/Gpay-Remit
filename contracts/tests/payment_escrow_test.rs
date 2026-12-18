@@ -1949,3 +1949,25 @@ fn test_get_user_statistics() {
     assert_eq!(stats.total_volume, 3000);
     assert_eq!(stats.average_amount, 1500);
 }
+
+// #513 — read-only views used by the backend's GET /health/contracts.
+#[test]
+fn test_health_views_report_pause_and_kyc_state() {
+    let env = Env::default();
+    let (client, admin, _sender, _recipient, _token, _asset) = setup_test(&env);
+
+    assert!(!client.is_paused());
+    assert_eq!(client.get_admin(), Some(admin.clone()));
+    assert!(!client.is_kyc_enabled());
+    assert!(client.get_kyc_config().is_none());
+
+    let oracle = Address::generate(&env);
+    client.configure_kyc(&admin, &oracle, &true, &86_400);
+
+    assert!(client.is_kyc_enabled());
+    let config = client.get_kyc_config().expect("kyc config stored");
+    assert_eq!(config.admin, admin);
+    assert_eq!(config.oracle_address, oracle);
+    assert!(config.use_oracle);
+    assert_eq!(config.proof_validity_period, 86_400);
+}

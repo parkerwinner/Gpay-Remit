@@ -66,3 +66,30 @@ groups:
         annotations:
           summary: "Gpay-Remit API p99 latency is above one second"
           description: "The API p99 latency has been above one second for five minutes (current value: {{ $value | humanizeDuration }})."
+
+  - name: gpay-remit.contracts
+    rules:
+      - alert: GpayRemitContractPaused
+        expr: gpay_remit_contract_paused == 1
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Contract {{ $labels.contract }} is paused"
+          description: >-
+            {{ $labels.contract }} has reported itself paused for at least one minute;
+            on-chain remittance and escrow calls will fail until it is unpaused.
+            Check GET /health/contracts for the admin and config.
+          runbook_url: docs/runbook/contract_emergency_pause.md
+
+      - alert: GpayRemitContractStateUnreadable
+        expr: gpay_remit_contract_up == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Cannot read state of contract {{ $labels.contract }}"
+          description: >-
+            The pause state of {{ $labels.contract }} could not be read over Soroban RPC
+            for five minutes. Check SOROBAN_RPC_URL, the configured contract ID and
+            GET /health/contracts.

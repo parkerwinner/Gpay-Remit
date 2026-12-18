@@ -118,6 +118,12 @@ func main() {
 	utils.StartRedisStatsCollector(baseCtx, 30*time.Second)
 	utils.StartRedisHealthMonitor(baseCtx, 10*time.Second)
 	utils.StartHorizonMonitor(baseCtx, cfg.StellarHorizonURL, 10*time.Second)
+	// Keep gpay_remit_contract_paused current so the ContractPaused alert
+	// fires without anyone polling /health/contracts (#513).
+	utils.StartContractMonitor(baseCtx,
+		utils.NewSorobanContractReader(cfg.SorobanRPCURL, cfg.NetworkPassphrase),
+		utils.DefaultContractTargets(cfg.ContractID, cfg.EscrowContractID),
+		time.Minute)
 	var wg sync.WaitGroup
 	middleware.StartIdempotencyCleanupScheduler(baseCtx, &wg, db, time.Hour)
 	workers.StartMonitor(baseCtx, &wg)
@@ -208,6 +214,7 @@ func registerRoutes(router *gin.Engine, db, readDB *gorm.DB, cfg *config.Config)
 	router.GET("/health", healthHandler.Health)
 	router.GET("/health/ready", healthHandler.Ready)
 	router.GET("/health/live", healthHandler.Live)
+	router.GET("/health/contracts", healthHandler.ContractHealth)
 	// Stalled or missing background workers return 503 (#528).
 	router.GET("/health/workers", workers.HealthHandler(time.Now))
 

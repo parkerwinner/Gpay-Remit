@@ -1,6 +1,7 @@
 // #110 form validation  #116 accessibility  #117 input sanitization  #118 conversion preview
 import React, { useState, useEffect, useCallback } from "react";
 import { sendRemittance, simulateRemittance, getExchangeRate } from "../services/api";
+import { markOnboardingCompleted } from "./Onboarding";
 import {
   validateRemittanceForm,
   validateStellarAddress,
@@ -161,6 +162,8 @@ function RemittanceForm() {
 
     try {
       const response = await sendRemittance(toRemittanceRequest(dataToSubmit), extraConfig);
+      // #515 — a user who has sent a remittance does not need the product tour.
+      markOnboardingCompleted();
       setResult(response.data);
       setFormData(INITIAL);
       setFieldErrors({});
