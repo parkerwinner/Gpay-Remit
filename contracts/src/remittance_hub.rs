@@ -1,5 +1,6 @@
 use crate::admin_multisig;
 use crate::aml::{self, AmlConfig, AmlScreeningResult, AmlStatus};
+use crate::emergency_pause;
 use crate::events::{self, AssetRef, EventData};
 use crate::oracle::{self as oracle_mod, CachedRate, OracleConfig};
 use crate::rate_limit::{self, FunctionType};
@@ -802,6 +803,9 @@ impl RemittanceHubContract {
         if upgradeable::is_paused(&env) {
             return Err(RemittanceError::ContractPaused);
         }
+        if emergency_pause::is_function_paused(&env, &Symbol::new(&env, "send_remittance")) {
+            return Err(RemittanceError::ContractPaused);
+        }
         from.require_auth();
         Self::enforce_rate_limit(&env, &from, FunctionType::Remittance)?;
 
@@ -851,6 +855,9 @@ impl RemittanceHubContract {
         currency: Symbol,
     ) -> Result<u64, RemittanceError> {
         if upgradeable::is_paused(&env) {
+            return Err(RemittanceError::ContractPaused);
+        }
+        if emergency_pause::is_function_paused(&env, &Symbol::new(&env, "send_remittance")) {
             return Err(RemittanceError::ContractPaused);
         }
         from.require_auth();
@@ -1637,6 +1644,10 @@ impl RemittanceHubContract {
         crate::storage::get_storage_size(&env)
     }
 
+    pub fn get_storage_threshold(env: Env) -> u32 {
+        crate::storage::get_storage_threshold(&env)
+    }
+
     pub fn set_storage_threshold(
         env: Env,
         caller: Address,
@@ -1645,6 +1656,31 @@ impl RemittanceHubContract {
         Self::require_admin(&env, &caller, RemittanceError::Unauthorized)?;
         crate::storage::set_storage_threshold(&env, threshold);
         Ok(())
+    }
+
+    /// Pause or resume one high-risk entrypoint without pausing read APIs.
+    pub fn pause_function(
+        env: Env,
+        admin: Address,
+        function_name: Symbol,
+    ) -> Result<(), RemittanceError> {
+        Self::require_admin(&env, &admin, RemittanceError::Unauthorized)?;
+        emergency_pause::pause_function(&env, &admin, function_name)
+            .map_err(|_| RemittanceError::Unauthorized)
+    }
+
+    pub fn unpause_function(
+        env: Env,
+        admin: Address,
+        function_name: Symbol,
+    ) -> Result<(), RemittanceError> {
+        Self::require_admin(&env, &admin, RemittanceError::Unauthorized)?;
+        emergency_pause::unpause_function(&env, &admin, function_name)
+            .map_err(|_| RemittanceError::Unauthorized)
+    }
+
+    pub fn is_function_paused(env: Env, function_name: Symbol) -> bool {
+        emergency_pause::is_function_paused(&env, &function_name)
     }
 
     pub fn set_global_rate_limit_config(

@@ -482,13 +482,14 @@ pub fn get_pause_state(env: &Env) -> bool {
 /// Admin-only pause for one named contract function.
 pub fn pause_function(env: &Env, admin: &Address, fn_name: Symbol) -> Result<(), PauseError> {
     admin.require_auth();
-    let config: PauseConfig = env
+    if let Some(config) = env
         .storage()
         .persistent()
-        .get(&PauseStorageKey::Config)
-        .ok_or(PauseError::Unauthorized)?;
-    if *admin != config.admin {
-        return Err(PauseError::Unauthorized);
+        .get::<PauseStorageKey, PauseConfig>(&PauseStorageKey::Config)
+    {
+        if *admin != config.admin {
+            return Err(PauseError::Unauthorized);
+        }
     }
 
     crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("pause"), &PauseStorageKey::FunctionPause(fn_name.clone()), &true);
@@ -500,13 +501,14 @@ pub fn pause_function(env: &Env, admin: &Address, fn_name: Symbol) -> Result<(),
 /// Admin-only unpause for one named contract function.
 pub fn unpause_function(env: &Env, admin: &Address, fn_name: Symbol) -> Result<(), PauseError> {
     admin.require_auth();
-    let config: PauseConfig = env
+    if let Some(config) = env
         .storage()
         .persistent()
-        .get(&PauseStorageKey::Config)
-        .ok_or(PauseError::Unauthorized)?;
-    if *admin != config.admin {
-        return Err(PauseError::Unauthorized);
+        .get::<PauseStorageKey, PauseConfig>(&PauseStorageKey::Config)
+    {
+        if *admin != config.admin {
+            return Err(PauseError::Unauthorized);
+        }
     }
 
     crate::storage::set_persistent_indexed(&env, soroban_sdk::symbol_short!("pause"), &PauseStorageKey::FunctionPause(fn_name.clone()), &false);

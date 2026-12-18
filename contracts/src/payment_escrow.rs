@@ -1,4 +1,5 @@
 use crate::admin_multisig;
+use crate::emergency_pause;
 use crate::events::{self, AssetRef, EventData};
 use crate::kyc::{self, KycConfig, KycDataKey, KycRecord, KycStatus};
 use crate::rate_limit::{self, FunctionType};
@@ -1509,6 +1510,9 @@ impl PaymentEscrowContract {
         if upgradeable::is_paused(&env) {
             return Err(Error::ContractPaused);
         }
+        if emergency_pause::is_function_paused(&env, &soroban_sdk::Symbol::new(&env, "create_escrow")) {
+            return Err(Error::ContractPaused);
+        }
         sender.require_auth();
         Self::enforce_rate_limit(&env, &sender, FunctionType::Deposit)?;
 
@@ -1868,6 +1872,9 @@ impl PaymentEscrowContract {
         token_address: Address,
     ) -> Result<(), Error> {
         if upgradeable::is_paused(&env) {
+            return Err(Error::ContractPaused);
+        }
+        if emergency_pause::is_function_paused(&env, &soroban_sdk::Symbol::new(&env, "deposit")) {
             return Err(Error::ContractPaused);
         }
         caller.require_auth();
@@ -2901,6 +2908,9 @@ impl PaymentEscrowContract {
         release_amount: i128,
     ) -> Result<(), Error> {
         if upgradeable::is_paused(&env) {
+            return Err(Error::ContractPaused);
+        }
+        if emergency_pause::is_function_paused(&env, &soroban_sdk::Symbol::new(&env, "release_escrow")) {
             return Err(Error::ContractPaused);
         }
         caller.require_auth();
@@ -4836,6 +4846,10 @@ impl PaymentEscrowContract {
         crate::storage::get_storage_size(&env)
     }
 
+    pub fn get_storage_threshold(env: Env) -> u32 {
+        crate::storage::get_storage_threshold(&env)
+    }
+
     pub fn set_storage_threshold(env: Env, caller: Address, threshold: u32) -> Result<(), Error> {
         caller.require_auth();
         let stored_admin: Address = env.storage().instance().get(&DataKey::Admin).unwrap();
@@ -4844,6 +4858,38 @@ impl PaymentEscrowContract {
         }
         crate::storage::set_storage_threshold(&env, threshold);
         Ok(())
+    }
+
+    pub fn pause_function(
+        env: Env,
+        admin: Address,
+        function_name: soroban_sdk::Symbol,
+    ) -> Result<(), Error> {
+        admin.require_auth();
+        let stored_admin: Address = env.storage().instance().get(&DataKey::Admin).unwrap();
+        if admin != stored_admin {
+            return Err(Error::UnauthorizedCaller);
+        }
+        emergency_pause::pause_function(&env, &admin, function_name)
+            .map_err(|_| Error::UnauthorizedCaller)
+    }
+
+    pub fn unpause_function(
+        env: Env,
+        admin: Address,
+        function_name: soroban_sdk::Symbol,
+    ) -> Result<(), Error> {
+        admin.require_auth();
+        let stored_admin: Address = env.storage().instance().get(&DataKey::Admin).unwrap();
+        if admin != stored_admin {
+            return Err(Error::UnauthorizedCaller);
+        }
+        emergency_pause::unpause_function(&env, &admin, function_name)
+            .map_err(|_| Error::UnauthorizedCaller)
+    }
+
+    pub fn is_function_paused(env: Env, function_name: soroban_sdk::Symbol) -> bool {
+        emergency_pause::is_function_paused(&env, &function_name)
     }
 
     pub fn set_global_rate_limit_config(

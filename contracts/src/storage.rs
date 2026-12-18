@@ -106,7 +106,15 @@ where
     K: IntoVal<Env, Val> + Clone,
     V: IntoVal<Env, Val>,
 {
+    let was_present = env.storage().persistent().has(key);
     set_persistent(env, key, value);
+
+    // Keep the on-chain storage gauge in sync with the writes made through
+    // the indexed persistence API.  Counting only first writes avoids
+    // inflating the value when a record is updated.
+    if !was_present {
+        track_storage_entry(env, true);
+    }
 
     let key_val: Val = key.clone().into_val(env);
     let mut index: Vec<Val> = env
@@ -123,6 +131,14 @@ where
         PERSISTENT_TTL_THRESHOLD,
         PERSISTENT_TTL_EXTEND_TO,
     );
+}
+
+/// Return the configured storage-entry alert threshold.
+pub fn get_storage_threshold(env: &Env) -> u32 {
+    env.storage()
+        .instance()
+        .get(&StorageKey::Threshold)
+        .unwrap_or(DEFAULT_STORAGE_THRESHOLD)
 }
 
 /// Extend the TTL of every indexed entry in every subsystem, and of the indexes
