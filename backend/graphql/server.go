@@ -202,7 +202,7 @@ func (s *Server) SubscriptionHandler() gin.HandlerFunc {
 			case "subscribe":
 				s.writeSubscriptionMessage(conn, map[string]interface{}{
 					"type": "next",
-					"id": envelope.ID,
+					"id":   envelope.ID,
 					"payload": map[string]interface{}{
 						"data": map[string]interface{}{
 							"remittanceStatusChanged": RemittanceStatusChangedPayload{},
@@ -233,54 +233,54 @@ func (s *Server) writeSubscriptionMessage(conn *websocket.Conn, payload interfac
 		default:
 		}
 	}
+}
 
-	func (s *Server) streamRemittanceStatus(conn *websocket.Conn, envelope struct {
-		ID      string                 `json:"id"`
-		Type    string                 `json:"type"`
-		Payload map[string]interface{} `json:"payload"`
-	}) {
-		remittanceID := ""
-		if variables, ok := envelope.Payload["variables"].(map[string]interface{}); ok {
-			if value, ok := variables["remittanceId"].(string); ok {
-				remittanceID = value
-			}
+func (s *Server) streamRemittanceStatus(conn *websocket.Conn, envelope struct {
+	ID      string                 `json:"id"`
+	Type    string                 `json:"type"`
+	Payload map[string]interface{} `json:"payload"`
+}) {
+	remittanceID := ""
+	if variables, ok := envelope.Payload["variables"].(map[string]interface{}); ok {
+		if value, ok := variables["remittanceId"].(string); ok {
+			remittanceID = value
 		}
+	}
 
-		lastStatus := ""
-		lastTxHash := ""
-		ticker := time.NewTicker(2 * time.Second)
-		defer ticker.Stop()
-		for range ticker.C {
-			var payment models.Payment
-			query := s.db
-			if remittanceID != "" {
-				query = query.Where("id = ?", remittanceID).First(&payment)
-			} else {
-				query = query.Order("updated_at DESC").First(&payment)
-			}
-			if query.Error != nil {
-				continue
-			}
-			if payment.Status == lastStatus && payment.TxHash == lastTxHash {
-				continue
-			}
-			lastStatus = payment.Status
-			lastTxHash = payment.TxHash
-			s.writeSubscriptionMessage(conn, map[string]interface{}{
-				"type": "next",
-				"id": envelope.ID,
-				"payload": map[string]interface{}{
-					"data": map[string]interface{}{
-						"remittanceStatusChanged": RemittanceStatusChangedPayload{
-							RemittanceID: fmt.Sprintf("%d", payment.ID),
-							Status:       payment.Status,
-							TxHash:       payment.TxHash,
-							UpdatedAt:    payment.UpdatedAt.Format(time.RFC3339),
-						},
+	lastStatus := ""
+	lastTxHash := ""
+	ticker := time.NewTicker(2 * time.Second)
+	defer ticker.Stop()
+	for range ticker.C {
+		var payment models.Payment
+		query := s.db
+		if remittanceID != "" {
+			query = query.Where("id = ?", remittanceID).First(&payment)
+		} else {
+			query = query.Order("updated_at DESC").First(&payment)
+		}
+		if query.Error != nil {
+			continue
+		}
+		if payment.Status == lastStatus && payment.TxHash == lastTxHash {
+			continue
+		}
+		lastStatus = payment.Status
+		lastTxHash = payment.TxHash
+		s.writeSubscriptionMessage(conn, map[string]interface{}{
+			"type": "next",
+			"id":   envelope.ID,
+			"payload": map[string]interface{}{
+				"data": map[string]interface{}{
+					"remittanceStatusChanged": RemittanceStatusChangedPayload{
+						RemittanceID: fmt.Sprintf("%d", payment.ID),
+						Status:       payment.Status,
+						TxHash:       payment.TxHash,
+						UpdatedAt:    payment.UpdatedAt.Format(time.RFC3339),
 					},
 				},
-			})
-		}
+			},
+		})
 	}
 }
 
@@ -395,6 +395,7 @@ func (s *Server) ExecuteQueryContext(ctx context.Context, query string, variable
 				{"name": "ExchangeRate", "kind": "OBJECT"},
 				{"name": "Query", "kind": "OBJECT"},
 				{"name": "Mutation", "kind": "OBJECT"},
+				{"name": "Subscription", "kind": "OBJECT"},
 			},
 		}
 		return data, nil

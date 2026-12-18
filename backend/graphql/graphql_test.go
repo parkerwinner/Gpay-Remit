@@ -84,6 +84,7 @@ func TestGraphQL_Introspection(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Body.String(), "User")
+	assert.Contains(t, w.Body.String(), "Subscription")
 }
 
 func TestGraphQL_MeQuery(t *testing.T) {
